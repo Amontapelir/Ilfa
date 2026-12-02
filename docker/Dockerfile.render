@@ -7,5 +7,5 @@ COPY dashboard ./dashboard
 COPY scripts ./scripts
 COPY docker/start_render.sh ./start_render.sh
 RUN pip install -e .
-ENV ILFA_ROOT=/tmp/ilfa ILFA_API_URL=http://127.0.0.1:8000
+ENV ILFA_API_URL=http://127.0.0.1:8000
 CMD ["sh", "./start_render.sh"]
