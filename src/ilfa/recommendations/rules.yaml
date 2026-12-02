@@ -1,0 +1,154 @@
+# Все пороги, правила сегментов и офферов — здесь, не в коде.
+# Значения с пометкой «допущение» — гипотезы для пилота, не факты о клинике.
+
+ingest:
+  plan_keywords: ["план"]          # в комментарии ищем только упоминание, текст не хранится
+
+# Теги услуг: подстроки в названии (в нижнем регистре).
+service_tags:
+  implant_install: ["установка имплантата"]
+  crown_on_implant: ["на имплантат"]
+  hygiene: ["гигиен"]
+  caries: ["кариес"]
+  child: ["молочн", "сменный", "детск"]
+  exam: ["осмотр", "консультация", "приём", "прием"]
+  aux: ["optragate", "анестези"]
+  ortho: ["ортодонт", "брекет"]
+category_order: [implant_install, crown_on_implant, hygiene, caries, ortho, child, exam, aux]
+
+features:
+  unfinished:
+    implant_without_crown_days: 120      # допущение: имплант без коронки дольше N дней
+    plan_mentioned_min_recency_days: 30  # допущение: в последней карточке упомянут план, прошло ≥ N дней
+  only_hygiene_allowed_tags: [hygiene, exam, aux]
+
+# Допущения LTV-прогноза.
+ltv:
+  observation_months: 12   # факт: период выгрузки
+  horizon_years: 3         # допущение
+  margin: 0.40             # допущение
+
+field_labels:
+  monetary_pct: доля платящих пациентов с меньшей выручкой
+  visit_days: дней с визитами
+  recency_days: дней с последнего визита
+  unfinished_flag: признак незавершённого лечения
+  had_implant: установлен имплант
+  implant_age_days: дней с установки импланта
+  hygiene_after_implant: гигиена после импланта
+  had_hygiene: была гигиена
+  had_caries: лечили кариес
+  days_since_hygiene: дней с последней гигиены
+  only_hygiene: только гигиена и осмотры
+  had_child_service: были детские услуги
+  is_young_mother: отметка «молодая мама»
+  age_years: возраст
+  in_unfinished: сегмент «Незавершённое лечение»
+  in_post_implant: сегмент «После имплантации»
+  in_hygiene_no_caries: сегмент «Гигиена без лечения кариеса»
+  in_family_child: сегмент «Семьи с детьми»
+  in_young_mother: сегмент «Молодые мамы»
+  in_senior: сегмент «Пожилые»
+
+# Условие: field, op (>=, <=, >, <, ==, !=, true, false, null, notnull), value.
+# Все условия правила должны выполняться. Пустое значение признака условие не выполняет.
+segments:
+  vip_regular:
+    title: Дорогие регулярные
+    when:
+      - {field: monetary_pct, op: ">=", value: 0.8}   # верхние 20% по выручке — гипотеза
+      - {field: visit_days, op: ">=", value: 3}
+  one_visit_lost:
+    title: Пришли один раз и пропали
+    when:
+      - {field: visit_days, op: "==", value: 1}
+      - {field: recency_days, op: ">", value: 180}
+  unfinished:
+    title: Незавершённое лечение
+    when:
+      - {field: unfinished_flag, op: "true"}
+  post_implant:
+    title: После имплантации
+    when:
+      - {field: had_implant, op: "true"}
+  hygiene_no_caries:
+    title: Гигиена без лечения кариеса
+    when:
+      - {field: had_hygiene, op: "true"}
+      - {field: had_caries, op: "false"}
+  only_hygiene:
+    title: Только гигиена
+    when:
+      - {field: had_hygiene, op: "true"}
+      - {field: only_hygiene, op: "true"}
+  family_child:
+    title: Семьи с детьми
+    when:
+      - {field: had_child_service, op: "true"}
+  young_mother:
+    title: Молодые мамы (только ручная отметка)
+    when:
+      - {field: is_young_mother, op: "true"}
+  senior:
+    title: Пожилые (нужна дата рождения)
+    when:
+      - {field: age_years, op: ">=", value: 60}
+
+recommendations:
+  stop_factors:
+    require_consent: true            # без согласия рекомендация получает статус hold_no_consent
+    min_days_since_visit: 14         # допущение: недавно был — не беспокоим
+    min_days_between_contacts: 60    # допущение
+  pilot:
+    control_share: 0.5               # пилот делится 50/50
+    salt: ilfa-pilot
+  # Берётся правило с наименьшим priority среди подошедших.
+  rules:
+    - code: unfinished_treatment
+      priority: 1
+      title: Незавершённое лечение
+      when:
+        - {field: in_unfinished, op: "true"}
+      template: unfinished.txt
+    - code: post_implant_hygiene
+      priority: 2
+      title: Контроль и гигиена после имплантации
+      when:
+        - {field: in_post_implant, op: "true"}
+        - {field: implant_age_days, op: ">=", value: 180}   # срок контроля уточняет врач
+        - {field: hygiene_after_implant, op: "false"}
+      template: implant_hygiene.txt
+    - code: young_mother_care
+      priority: 3
+      title: Забота о молодой маме
+      when:
+        - {field: in_young_mother, op: "true"}
+        - {field: recency_days, op: ">=", value: 150}
+      template: young_mother.txt
+    - code: senior_care
+      priority: 4
+      title: Спокойный осмотр для 60+
+      when:
+        - {field: in_senior, op: "true"}
+        - {field: recency_days, op: ">=", value: 180}
+      template: senior.txt
+    - code: post_hygiene_check
+      priority: 5
+      title: Профилактический осмотр после гигиены
+      when:
+        - {field: in_hygiene_no_caries, op: "true"}
+        - {field: days_since_hygiene, op: ">=", value: 180}
+      template: hygiene_check.txt
+    - code: child_checkup
+      priority: 6
+      title: Осмотр ребёнка
+      when:
+        - {field: in_family_child, op: "true"}
+        - {field: recency_days, op: ">=", value: 150}
+      template: child.txt
+    - code: lapsed_return
+      priority: 7
+      title: Давно не были
+      when:
+        - {field: recency_days, op: ">", value: 180}
+      template: lapsed.txt

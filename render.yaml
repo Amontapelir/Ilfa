@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: ilfa-demo
+    runtime: docker
+    plan: free
+    dockerfilePath: ./docker/Dockerfile.render
+    dockerContext: .
+    healthCheckPath: /_stcore/health
+    envVars:
+      - key: ILFA_API_TOKEN
+        generateValue: true
+      - key: ILFA_DOCTOR_SALT
+        generateValue: true
+      - key: ILFA_API_URL
+        value: http://127.0.0.1:8000
+      - key: ILFA_ROOT
+        value: /tmp/ilfa

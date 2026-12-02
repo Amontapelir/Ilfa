@@ -1,0 +1,38 @@
+# Запуск из корня репозитория: docker compose -f docker/docker-compose.yml up --build
+# Порт API на хосте — 8010: порт 8000 на машине разработчика может занимать Docker Desktop.
+name: ilfa
+
+x-app: &app
+  build:
+    context: ..
+    dockerfile: docker/Dockerfile
+  volumes:
+    - ../data:/app/data
+  environment:
+    ILFA_API_TOKEN: ${ILFA_API_TOKEN:-demo-token-change-me}
+    ILFA_DOCTOR_SALT: ${ILFA_DOCTOR_SALT:-demo-salt-change-me}
+
+services:
+  api:
+    <<: *app
+    command: ["ilfa", "serve", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "8010:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  dashboard:
+    <<: *app
+    command: ["streamlit", "run", "dashboard/app.py", "--server.port=8501", "--server.address=0.0.0.0",
+              "--browser.gatherUsageStats=false"]
+    environment:
+      ILFA_API_URL: http://api:8000
+      ILFA_API_TOKEN: ${ILFA_API_TOKEN:-demo-token-change-me}
+    ports:
+      - "8501:8501"
+    depends_on:
+      api:
+        condition: service_healthy

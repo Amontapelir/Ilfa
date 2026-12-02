@@ -1,0 +1,25 @@
+# Данные клиники и всё, что их содержит — никогда в Git
+data/
+*.xls
+*.xlsx
+*.rar
+*.zip
+*.duckdb
+*.duckdb.wal
+
+# Секреты
+.env
+
+# IDE
+.idea/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Ноутбуки: выводы ячеек могут содержать ПДн
+.ipynb_checkpoints/
