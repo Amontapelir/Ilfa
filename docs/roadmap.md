@@ -1,6 +1,6 @@
 # «Ильфа»: маркетинг, который помнит каждого пациента
 Дорожная карта и экономика решения. Техническая спецификация — docs/architecture.md.
-Репозиторий: https://github.com/Amontapelir/Ilfa · Живое демо (синтетика): https://ilfa-demo.onrender.com
+Репозиторий: https://github.com/Amontapelir/Ilfa · Живое демо (синтетика): https://ilfa.onrender.com
 Цифры аудита проверены прогоном `scripts/audit.py` на полной выгрузке (8652 файла, дата расчёта 30.09.2026).
 
 ## Проблема
